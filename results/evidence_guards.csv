@@ -1,0 +1,7 @@
+channel,guard,0.0,0.25,0.5,0.75,1.0
+chargebacks,G_elig,0.0,0.0,0.0,0.0,1.0
+chargebacks,G_price,0.0,0.0,0.0,0.2,1.0
+chargebacks,G_term,1.0,1.0,1.0,1.0,1.0
+chargebacks,G_wac,1.0,1.0,1.0,1.0,1.0
+commercial,G_tier,0.0,0.0,0.0,0.0,0.0
+medicaid,G_esp,0.0,0.0,0.0,0.0,0.0

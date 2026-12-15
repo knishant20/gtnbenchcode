@@ -91,9 +91,13 @@ class Tools:
 
     def get_signed_amendments(self, contract):
         k = self.k.loc[contract]
+        if not bool(k.amend_doc):
+            return self._ev("get_signed_amendments", dict(contract=contract),
+                            dict(contract=contract, documents_on_file=False, source="signed contract documents"))
         am = [] if k.amend_day > 365 else [dict(effective_day=int(k.amend_day), price=float(k.amend_price))]
         return self._ev("get_signed_amendments", dict(contract=contract),
-                        dict(contract=contract, original_price=float(k.price), amendments=am, source="signed contract documents"))
+                        dict(contract=contract, documents_on_file=True, original_price=float(k.price), amendments=am,
+                             source="signed contract documents"))
 
     def get_roster_entry(self, customer):
         c = self.cust.loc[customer]

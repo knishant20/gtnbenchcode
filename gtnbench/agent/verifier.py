@@ -32,6 +32,8 @@ def verify(case, disposition, cited, log):
         w = ev.get("get_wac", [None])[0]
         wac_bad = w is not None and w["day"] == day and abs(w["wac"] - wac) > 0.01
         am = ev.get("get_signed_amendments", [None])[0]
+        if am is not None and not am.get("documents_on_file", True):
+            am = None
         if am is not None:
             valid_prices = [am["original_price"]] + [a["price"] for a in am["amendments"] if a["effective_day"] <= day]
             current = [a["price"] for a in am["amendments"] if a["effective_day"] <= day]

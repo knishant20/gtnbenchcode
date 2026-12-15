@@ -8,7 +8,9 @@ Nine labelled error types; seven explicit master-data-quality parameters.
 
 ## Reproduce the paper
     pip install -r requirements.txt
-    python run_experiments.py   # ~3 min on 2 cores; writes results/
+    python run_experiments.py main      # ~13 min on 2 cores
+    python run_experiments.py noise     # ~4 min
+    python run_experiments.py evidence  # ~8 min
     python make_tables.py && python make_figures.py
 
 ## Use the generator

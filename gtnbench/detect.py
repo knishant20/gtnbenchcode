@@ -76,7 +76,9 @@ def cb_features(d):
     r["R_qty"] = (cb.qty > q99).astype(int)
     # --- E: evidence reconciliation
     e = pd.DataFrame(index=cb.index)
-    e["E_amend_match"] = ((cb.day.values >= k.amend_day.values) & (np.abs(cb.price_claimed.values - k.amend_price.values) <= 0.01)).astype(int)
+    doc = k.amend_doc.values.astype(bool)
+    e["E_amend_doc"] = doc.astype(int)
+    e["E_amend_match"] = (doc & (cb.day.values >= k.amend_day.values) & (np.abs(cb.price_claimed.values - k.amend_price.values) <= 0.01)).astype(int)
     gfs = cu.gpo_file_start.values
     e["E_in_gpo_file"] = (gpo_match & ~np.isnan(gfs) & (np.nan_to_num(gfs, nan=1e9) <= cb.day.values)).astype(int)
     return cb, f, r, e

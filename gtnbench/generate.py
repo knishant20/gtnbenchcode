@@ -40,6 +40,12 @@ class Config:
     direct_purchase_share: float = 0.20 # purchases invisible to chargeback data
     formulary_file_lag: float = 0.10    # formulary file updated late
     ref_util_noise: float = 0.15        # noise of third-party utilization reference
+    # secondary-evidence quality knobs (independent of master-data noise)
+    gpo_file_coverage: float = 0.95     # share of members listed in the GPO-supplied membership file
+    amend_doc_coverage: float = 1.0     # share of contracts whose signed amendments are on file
+    esp_participation: float = 0.6      # share of contract pharmacies submitting 340B claims data
+    esp_noise: float = 0.2              # relative noise of 340B claims-data units (additive sd = 10x this)
+    notice_coverage: float = 0.8        # share of real formulary switches with a PBM change notice
 
     def as_dict(self):
         return asdict(self)
@@ -77,7 +83,7 @@ def _customers(rng, cfg):
         "member_start": member_start, "member_end": member_end,
         "roster_start": roster_start, "roster_late": late,
         # GPO-supplied membership source file (secondary evidence), 95% complete
-        "gpo_file_start": np.where(rng.random(n) < 0.95, member_start, np.nan),
+        "gpo_file_start": np.where(rng.random(n) < cfg.gpo_file_coverage, member_start, np.nan),
     })
 
 
@@ -94,7 +100,8 @@ def _contracts(rng, cfg, prods):
             amend_day = int(rng.integers(start + 60, start + 200)) if rng.random() < 0.3 else DAYS + 1
             amend_price = round(price * (1 - rng.uniform(0.03, 0.10)), 2)
             lag = int(rng.integers(15, 60)) if (amend_day <= DAYS and rng.random() < cfg.contract_amend_late) else 0
-            rows.append(dict(contract=f"K{g}{i:03d}", gpo=g, ndc=prods.ndc[i], pidx=i,
+            doc = bool(rng.random() < cfg.amend_doc_coverage)
+            rows.append(dict(contract=f"K{g}{i:03d}", gpo=g, ndc=prods.ndc[i], pidx=i, amend_doc=doc,
                              start=start, end=end, price=price,
                              amend_day=amend_day, amend_price=amend_price, amend_load_lag=lag))
     return pd.DataFrame(rows)
@@ -223,7 +230,7 @@ def gen_medicaid(rng, cfg, prods, custs, cb):
     ph["mixed_split_ok"] = rng.random(n_ph) < 0.6  # pharmacies with working split billing
     # covered entity behind the contract pharmacy submits 340B claims data to a
     # manufacturer-side claims-data program (secondary evidence); 60% participate
-    ph["esp_participant"] = ph.is_cp & (rng.random(n_ph) < 0.6)
+    ph["esp_participant"] = ph.is_cp & (rng.random(n_ph) < cfg.esp_participation)
     rows = []
     for q in range(4):
         for i in range(n_ph):
@@ -248,7 +255,7 @@ def gen_medicaid(rng, cfg, prods, custs, cb):
                                  obs_non340_purch=round(visible_non340, 1) if mapped else np.nan,
                                  obs_340_purch=round(s340, 1) if (mapped and ph.is_cp[i]) else (0.0 if mapped else np.nan),
                                  on_opais=ph.on_opais[i], is_cp=ph.is_cp[i],
-                                 esp_md340_units=(round(max(0.0, dup_units * (1 + rng.normal(0, 0.2)) + rng.normal(0, 2)), 1)
+                                 esp_md340_units=(round(max(0.0, dup_units * (1 + rng.normal(0, cfg.esp_noise)) + rng.normal(0, 10 * cfg.esp_noise)), 1)
                                                   if ph.esp_participant[i] else np.nan),
                                  dup_units=dup_units, label=int(bad)))
     md = pd.DataFrame(rows)
@@ -284,7 +291,7 @@ def gen_commercial(rng, cfg, prods):
                 other = "nonpreferred" if tier == "preferred" else "preferred"
                 lag = (switched and rng.random() < 0.5) or (rng.random() < cfg.formulary_file_lag * 0.2)
                 file_tier = other if lag else tier
-                notice = switched and rng.random() < 0.8
+                notice = switched and rng.random() < cfg.notice_coverage
                 util = base * rng.lognormal(0, 0.2)
                 ref = util * (1 + rng.normal(0, cfg.ref_util_noise))
                 claim_tier, claim_util, et = tier, util, "none"
